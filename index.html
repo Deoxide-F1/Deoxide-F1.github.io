@@ -355,6 +355,30 @@
 				<li><strong>Ce que j'en retiens :</strong> le rôle du DNS dans un domaine, et l'application de règles à un utilisateur depuis le serveur.</li>
 			</ul>
 		</article>
+		<article class="p5-sub" data-label="Bloqueur DNS">
+			<p class="p5-prompt">$ nslookup google.com</p>
+			<h3>Bloqueur de publicités par DNS (Pi-hole, puis AdGuard Home)</h3>
+			<p>Projet personnel pour comprendre le rôle du DNS sur mon réseau.</p>
+			<ul>
+				<li><strong>Mise en place :</strong> Pi-hole sur une machine virtuelle Debian, puis AdGuard Home directement sur mon PC.</li>
+				<li><strong>Réseau :</strong> des baux DHCP statiques sur ma box, et le DNS configuré sur mon téléphone et mon PC.</li>
+				<li><strong>Problème rencontré :</strong> les pages ne se chargeaient plus. Des tests ont montré que le serveur DNS en amont, Quad9, refusait les requêtes. En cherchant, j'ai découvert qu'il avait arrêté son service en France le 24 novembre 2026 à la suite d'une décision de justice. Je l'ai remplacé par Cloudflare.</li>
+				<li><strong>Résultat :</strong> au test adblock.turtlecute.org, le score passe de 31 % sans filtrage à 98 % avec AdGuard Home.</li>
+				<li><strong>Ce que j'ai appris :</strong> le fonctionnement du DNS et le dépannage étape par étape. Un serveur DNS doit impérativement avoir une adresse IP fixe : si elle change, les appareils ne le trouvent plus et la navigation ne fonctionne plus.</li>
+			</ul>
+			<figure style="margin:0 0 1.2rem">
+				<img src="adguard-home-tableau-de-bord.png" alt="Tableau de bord AdGuard Home" loading="lazy" style="max-width:100%;height:auto">
+				<figcaption>Tableau de bord AdGuard Home sur les dernières 24 heures.</figcaption>
+			</figure>
+			<figure style="margin:0 0 1.2rem">
+				<img src="test-sans-adguard.png" alt="Test sans AdGuard Home : 31 %" loading="lazy" style="max-width:100%;height:auto">
+				<figcaption>Sans AdGuard Home : 31 % (40 sur 130).</figcaption>
+			</figure>
+			<figure style="margin:0 0 1.2rem">
+				<img src="test-blocage-turtlecute.png" alt="Test avec AdGuard Home : 98 %" loading="lazy" style="max-width:100%;height:auto">
+				<figcaption>Avec AdGuard Home : 98 % (128 sur 130).</figcaption>
+			</figure>
+		</article>
 		<article class="p5-sub" data-label="Ce portfolio">
 			<p class="p5-prompt">$ whoami</p>
 			<h3>Ce portfolio</h3>
