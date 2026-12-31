@@ -194,11 +194,13 @@ section > :not(.cable, .brins, .cadre) { position: relative; z-index: 1; }
 .nom > span > span { will-change: transform; }
 .nom > span > span:first-child { justify-self: end; }
 .nom .jib { font-stretch: 122%; } .nom .ril { font-stretch: 121%; } .nom .zou { font-stretch: 90%; } .nom .bagh { font-stretch: 64%; }
-#plug { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; touch-action: pan-y; }
+#plug { position: absolute; top: 0; left: 0; z-index: 2; width: 100%; height: 100%; touch-action: pan-y; } /* plug.js la réduit à la colonne du connecteur */
 #plug.prend { cursor: grab; }
 #plug.mene { cursor: pointer; }
 #plug.tient { cursor: grabbing; }
-.accueil > .secours { position: absolute; left: 50%; bottom: 0; z-index: 2; height: 74%; transform: translateX(-50%); display: none; }
+.accueil > .secours { position: absolute; left: 50%; top: var(--ht, 12%); bottom: 0; z-index: 2; width: var(--lg, 21vw); transform: translateX(-50%); display: none; } /* sans 3D : une image du même modèle, rendue dans Blender */
+.secours::after { content: ''; position: absolute; left: 50%; top: calc(var(--lg, 21vw) * 2.3); bottom: -2px; width: var(--cable); transform: translateX(-50%); background: linear-gradient(90deg, #43660c 6%, var(--fluo) 6% 26%, #f0ffd0 26% 39%, var(--fluo) 39% 58%, #7fbd12 58% 80%, var(--fluo) 80% 94%, #43660c 94%); }
+.secours::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; aspect-ratio: 19 / 47; background: url('img/connecteur-fixe.webp?v=4466e0ca') center / 100% 100% no-repeat; }
 .sans3d .secours { display: block; }
 .sans3d #plug { display: none; }
 .accueil > .pied { position: absolute; z-index: 3; inset: auto var(--g) clamp(20px, 4vh, 40px); display: flex; justify-content: space-between; align-items: end; gap: 34%; pointer-events: none; }
@@ -613,23 +615,26 @@ tbody tr:hover { background: var(--nuit); color: var(--fluo); }
 /* ==================== 13. Contact ==================== */
 .contact { background: var(--nuit); padding: 0 var(--g) 34px; text-align: center; overflow: clip; }
 .contact > .branche { height: clamp(380px, 66vh, 640px); margin-inline: calc(var(--g) * -1); }
-.branche svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.branche svg { position: absolute; inset: 0; width: 100%; height: calc(100% + 60px); max-width: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .branche path { stroke-linejoin: round; }
 .branche .c0, .branche .c1, .branche .c2, .branche .c3 { fill: none; }
 .main { cursor: grab; touch-action: none; }
 .main.tient { cursor: grabbing; }
-.diode, .diode-p { fill: #33433a; transition: fill .1s; }
-.ecran.oui { display: none; }
+.coque .allume { opacity: 0; transition: opacity .1s; }
+.lien-ok .coque .allume { opacity: 1; animation: amorce .42s steps(1); }
+@keyframes amorce { 0% { opacity: 0; } 18% { opacity: 1; } 34% { opacity: .15; } 52% { opacity: 1; } 64% { opacity: .4; } 78% { opacity: 1; } }
+.act { fill: #39443d; opacity: 0; }
+.lien-ok .act { animation: clignote5 1.1s steps(1) 1s infinite; }
+@keyframes clignote5 { 0%, 22%, 38%, 100% { opacity: 0; } 12%, 30%, 71% { opacity: .92; } 80% { opacity: 0; } }
+.ecran { font: 750 3.1px 'Archivo', sans-serif; fill: #6f8273; }
+.ecran.oui { display: none; font-size: 4.7px; font-weight: 800; fill: var(--fluo); filter: drop-shadow(0 0 1.1px rgb(184 255 46 / .55)); }
 .lien-ok .ecran.oui { display: inline; }
 .lien-ok .ecran.non { display: none; }
-.lien-ok .diode, .lien-ok .diode-p { fill: var(--fluo); }
-.lien-ok .diode.b { animation: clignote .7s steps(1) infinite; }
-.lien-ok .diode-p { animation: clignote 1.9s steps(1) infinite; }
 .lien-ok .coque { animation: cogne .35s var(--sort); }
-@keyframes cogne { 0% { transform: translateY(9px); } 45% { transform: translateY(-3px); } }
-.eclats path { stroke: var(--fluo); stroke-width: 5; stroke-linecap: round; opacity: 0; }
+@keyframes cogne { 0% { transform: translateY(1px); } 45% { transform: translateY(-.35px); } }
+.eclats path { fill: none; stroke: var(--fluo); stroke-width: .42; stroke-linecap: round; opacity: 0; }
 .lien-ok .eclats path { animation: eclat .5s ease-out; }
-@keyframes eclat { 0% { opacity: 1; stroke-dasharray: 0 60; } 40% { opacity: 1; stroke-dasharray: 26 60; stroke-dashoffset: -6; } 100% { opacity: 0; stroke-dasharray: 2 60; stroke-dashoffset: -46; } }
+@keyframes eclat { 0% { opacity: 1; stroke-dasharray: 0 9; } 40% { opacity: 1; stroke-dasharray: 3 9; stroke-dashoffset: -.8; } 100% { opacity: 0; stroke-dasharray: .3 9; stroke-dashoffset: -6.6; } }
 .contact .titre { margin-top: clamp(22px, 3vw, 44px); font-size: clamp(38px, min(11vw, 17vh), 176px); }
 .adresse { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 26px; margin: 20px 0 22px; }
 .mail { font-weight: 750; font-stretch: 88%; font-size: clamp(25px, 5vw, 78px); line-height: 1.1; letter-spacing: -.02em; text-decoration: none; background: linear-gradient(var(--fluo), var(--fluo)) 0 96% / 100% .06em no-repeat; transition: color .2s, background-size .5s var(--sort); }

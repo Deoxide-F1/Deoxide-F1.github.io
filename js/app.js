@@ -198,6 +198,11 @@
 		poseCables();
 		poseBrins();
 		branchement.taille();
+		{ // l'image de secours prend la place exacte du connecteur en 3D
+			const [a, b] = $$('.nom > span:first-child > span').map((x) => x.getBoundingClientRect()), h = $('.accueil'), r = h.getBoundingClientRect(), S = Math.min((b.left - a.right) * .86 / 12.9, (r.height - 146) / 42.1);
+			h.style.setProperty('--lg', `${(19 * S).toFixed(1)}px`);
+			h.style.setProperty('--ht', `${Math.max(a.top - r.top - 6.5 * S, 86 - 2.1 * S).toFixed(1)}px`);
+		}
 		hVoile = voile.offsetHeight;
 		// où commence le texte de chaque section, et sur quel fond (pour le voile sous l'en-tête)
 		for (const s of sections) {
@@ -670,17 +675,20 @@
 
 	/* ==================== Contact : la fiche se branche, et on peut la reprendre en main ==================== */
 	const branchement = (() => {
-		const hote = $('#branche'), svg = $('svg', hote), section = hote.parentNode, main = $('.main', svg), coffret = $('.coffret', svg);
+		const hote = $('#branche'), svg = $('svg', hote), section = hote.parentNode, main = $('.main', svg), coffrets = $$('.coffret', svg);
 		const voies = [...svg.children].filter((x) => x.tagName === 'path');
 		const f = { x: 0, y: 0, vx: 0, vy: 0, r: 0 };
-		let w = 0, h = 0, e = 1, entree = 0, fond = 0, etat = 'defile', tenue = null, lien = false, sale = true, ep = 20;
+		let images = $$('image[data-src]', svg);
+		let w = 0, h = 0, k = 7, e = 1, dehors = 0, fond = 0, etat = 'defile', tenue = null, lien = false, sale = true, ep = 20;
 
 		function taille() {
 			w = hote.clientWidth; h = hote.clientHeight; ep = css('--cable');
-			e = Math.min(clamp(w * .3, 270, 440) / 520, h / 620);
-			coffret.setAttribute('transform', `translate(${w / 2 - 260 * e} ${h - 242 * e}) scale(${e})`);
-			entree = h - 222 * e;
-			fond = entree - 114 * e;
+			k = Math.min(clamp(w * .43, 330, 640) / 88, h / 84); // pixels par millimètre : le switch fait 88 mm de large
+			e = k / 8.4;
+			const y = h - 10 * k;
+			coffrets.forEach((c) => c.setAttribute('transform', `translate(${w / 2} ${y}) scale(${k})`));
+			fond = y - 43.71 * k; // bout du câble quand la fiche est enfoncée
+			dehors = fond - 20.6 * k; // la pointe est juste au-dessus du port
 			sale = true;
 		}
 		function allume(on) {
@@ -692,14 +700,14 @@
 		}
 		function dessine() {
 			const a = f.r * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), d = Math.hypot(f.x - w / 2, f.y + 20);
-			const p0 = [w / 2, -20], p1 = [w / 2, f.y * .4], p2 = [f.x + ux * d * .42, f.y + uy * d * .42], p3 = [f.x, f.y], pts = [];
+			const p0 = [w / 2, -20], p1 = [w / 2, f.y * .4], p2 = [f.x + ux * d * .42, f.y + uy * d * .42], p3 = [f.x - ux * k * .8, f.y - uy * k * .8], pts = []; // le bout entre dans la bague
 			for (let i = 0; i <= 30; i++) {
 				const t = i / 30, u = 1 - t;
 				pts.push([0, 1].map((q) => u * u * u * p0[q] + 3 * u * u * t * p1[q] + 3 * u * t * t * p2[q] + t * t * t * p3[q]));
 			}
 			const r = reechantillonne(pts, 13);
 			traitsDuTube(r.x, r.y, r.n, ep).forEach((c, i) => voies[i].setAttribute('d', f.y > 4 ? c : ''));
-			main.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${(180 + f.r).toFixed(2)}) scale(${e.toFixed(4)}) translate(-101 -304)`);
+			main.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.r.toFixed(2)}) scale(${k.toFixed(4)}) translate(0 43.71)`);
 		}
 		function ressort(tx, ty, k, c, dt) {
 			for (let i = 0; i < 4; i++) {
@@ -709,15 +717,15 @@
 			}
 		}
 		function image(b, dt, vh) { // b : cadre de la section, dont le branchement occupe le haut
+			if (b.top < vh * 4 && images) { images.forEach((i) => i.setAttribute('href', i.dataset.src)); images = null; } // rendus Blender, chargés à l'approche
 			if (b.top + h < -40 || b.top > vh + 40 || !w) return;
 			const q = calme ? 1 : clamp((vh * .8 - b.top) / (h * .96));
 			if (etat === 'defile') {
-				const y = lerp(-330 * e, fond, q), bouge = Math.abs(y - f.y) > .1 || f.x !== w / 2 || f.r;
+				const y = lerp(-42 * k - 20, fond, q), bouge = Math.abs(y - f.y) > .1 || f.x !== w / 2 || f.r;
 				if (bouge || sale) { f.x = w / 2; f.y = y; f.r = 0; f.vx = f.vy = 0; sale = false; dessine(); }
 				allume(q > .992);
 				return;
 			}
-			const dehors = entree - 304 * e; // la pointe est juste au-dessus du boîtier
 			if (etat === 'tenue') {
 				let tx = clamp(souris.x - b.left - tenue.dx, 60 * e, w - 60 * e), ty = souris.y - b.top - tenue.dy;
 				const face = Math.abs(tx - w / 2) < 26 * e;
@@ -751,7 +759,7 @@
 		main.addEventListener('pointermove', (ev) => { if (etat === 'tenue') { souris.x = ev.clientX; souris.y = ev.clientY; } });
 		const lache = () => {
 			if (etat !== 'tenue') return;
-			etat = Math.abs(f.x - w / 2) < 9 * e && f.y > entree - 304 * e ? 'enfonce' : 'retour';
+			etat = Math.abs(f.x - w / 2) < 9 * e && f.y > dehors ? 'enfonce' : 'retour';
 			main.classList.remove('tient');
 			document.body.classList.remove('occupe');
 		};
@@ -810,9 +818,15 @@
 
 	/* ==================== Départ ==================== */
 	// la scène 3D (le fichier le plus lourd) attend que la page soit déjà affichée
-	requestAnimationFrame(() => setTimeout(() => import('./plug.js?v=51ec9883').catch(() => $('.accueil').classList.add('sans3d')), 0));
+	requestAnimationFrame(() => setTimeout(() => import('./plug.js?v=00707c73').catch(() => $('.accueil').classList.add('sans3d')), 0));
 	const pret3d = new Promise((r) => { if (document.body.dataset.plug) r(); document.addEventListener('plug-pret', r, { once: true }); });
-	setTimeout(() => { if (!document.body.dataset.plug) $('.accueil').classList.add('sans3d'); }, 5000); // dessin à plat si la 3D ne démarre pas
+	// image de secours si la 3D ne démarre pas : cinq secondes de page visible (un onglet ouvert en arrière-plan ne compte pas), et la 3D reprend sa place si elle finit par arriver
+	let attendu = 0;
+	const veille3d = setInterval(() => {
+		if (document.body.dataset.plug) clearInterval(veille3d);
+		else if (!document.hidden && ++attendu > 20) { clearInterval(veille3d); $('.accueil').classList.add('sans3d'); }
+	}, 250);
+	document.addEventListener('plug-pret', () => { if (document.body.dataset.plug) $('.accueil').classList.remove('sans3d'); });
 
 	document.fonts.ready.then(async () => {
 		mesure();

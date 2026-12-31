@@ -16,6 +16,8 @@ Un câble réseau part d'un connecteur RJ45 en 3D, traverse toute la page et se 
 | `js/synthese.js` | le panneau qui relie projets et compétences |
 | `js/son.js` | les sons, coupés par défaut |
 | `js/plug.js` | le connecteur 3D, compressé avec Three.js (source lisible : `sources/connecteur-3d.js`) |
+| `sources/connecteur.bin` | le modèle du connecteur, fait dans Blender |
+| `img/switch-*.webp`, `img/fiche.webp` | le switch et la fiche de Contact, rendus dans Blender |
 
 Aucun outil à installer : il suffit d'ouvrir le dossier avec un serveur local, par exemple `python3 -m http.server`.
 
