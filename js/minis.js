@@ -159,7 +159,7 @@
 		const m = $('#m-virt'), choix = $$('.puces button', m), vms = $('.vms', m), info = $('.m-info', m);
 		const hyp = $('.c-hyp', m), hote = $('.hote', m), sys = $('.c-sys span', m), mat = $('.c-mat span', m);
 		const cas = [
-			{ vms: ['Serveur web', 'GLPI'], hyp: 'Proxmox VE 7', type: 1, sys: null, mat: 'Vieux serveur, mémoire DDR2', dit: ['Type 1.', ' Proxmox s’installe directement sur le serveur, sans système en dessous.'] },
+			{ vms: ['Serveur web', 'GLPI'], hyp: 'Proxmox VE 7', type: 1, sys: null, mat: 'Serveur de l’atelier', dit: ['Type 1.', ' Proxmox s’installe directement sur le serveur, sans système en dessous.'] },
 			{ vms: ['Mes VM de TP'], hyp: 'VirtualBox', type: 2, sys: 'Windows', mat: 'PC du lycée', dit: ['Type 2.', ' VirtualBox est un programme : il a besoin de Windows pour tourner.'] },
 			{ vms: ['Debian 13', 'Samba AD', 'Windows 11'], hyp: 'UTM', type: 2, sys: 'macOS', mat: 'Mon Mac', dit: ['Type 2.', ' UTM tourne au-dessus de macOS. J’y ai monté mon labo Active Directory.'] },
 		];
