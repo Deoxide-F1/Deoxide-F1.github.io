@@ -304,8 +304,12 @@ void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fra
 	let depart = calme ? -1e9 : null, separe = !calme && !document.body.dataset.depart && scrollY < 40;
 	const haut = new THREE.Vector3(), bas = new THREE.Vector3(), dir = new THREE.Vector3(), mou = new THREE.Vector3(), mouV = new THREE.Vector3();
 	let precedent = 0, mouPret = false;
+	// Sans visiteur actif, le connecteur se balance deux fois moins souvent, puis s'arrête : plus aucun calcul jusqu'au prochain geste.
+	let eveil = performance.now(), balance = 0, ampleur = 1;
 	function dessine(t) {
 		const dt = Math.min(.05, Math.max(.001, (t - precedent) / 1000));
+		ampleur += ((t - eveil > 12000 ? 0 : 1) - ampleur) * (1 - Math.exp(-dt * 2.5));
+		balance += dt * 1000 * ampleur;
 		precedent = t;
 		const k = 1 - Math.exp(-dt * 4.6);
 		pos.x += ((tient ? 0 : vise.x) - pos.x) * k;
@@ -321,7 +325,7 @@ void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fra
 		// l'arrivée : le connecteur monte et écarte les lettres
 		const e = depart === null ? 0 : Math.max(0, (t - depart) / 1000), w = 5, z = .74, wd = w * Math.sqrt(1 - z * z);
 		const s = e > 2.6 ? 1 : 1 - Math.exp(-z * w * e) * (Math.cos(wd * e) + z * w / wd * Math.sin(wd * e));
-		const glisse = Math.min(1, scrollY / H), y = base - H * 1.08 * (1 - s) + Math.sin(t / 1400) * S * .32;
+		const glisse = Math.min(1, scrollY / H), y = base - H * 1.08 * (1 - s) + Math.sin(balance / 1400) * S * .32;
 		if (separe) {
 			const pointe = y + 21.5 * S;
 			moities.forEach(([a, b], i) => {
@@ -332,7 +336,7 @@ void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fra
 			if (e > 2.6) separe = false;
 		}
 		g.position.set(pos.x * S * 1.4, y, 0);
-		if (ESSAI && globalThis.__pose) g.rotation.set(...globalThis.__pose); else g.rotation.set(.16 + pos.y * .24 + tour.x, -.48 + pos.x * .62 + Math.sin(t / 2300) * .06 + glisse * 2.2 + tour.y + (1 - s) * 2.6, .09 - pos.x * .13);
+		if (ESSAI && globalThis.__pose) g.rotation.set(...globalThis.__pose); else g.rotation.set(.16 + pos.y * .24 + tour.x, -.48 + pos.x * .62 + Math.sin(balance / 2300) * .06 + glisse * 2.2 + tour.y + (1 - s) * 2.6, .09 - pos.x * .13);
 		centre.value.copy(g.position).y += S * 6;
 		g.updateMatrixWorld();
 		tournure.value.getNormalMatrix(g.matrixWorld);
@@ -421,14 +425,23 @@ void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fra
 	}
 	const boucle = (t) => {
 		if (!visible || mort) { tourne = false; return; }
-		const t0 = performance.now();
-		dessine(t);
-		if (!ESSAI || globalThis.__chrono) { chrono(t0); juge(t); }
+		const repos = t - eveil;
+		if (repos > 15000 && !tient) { tourne = false; return; }
+		if (repos > 3000 && !tient) {
+			images = 0; couts = []; // au ralenti exprès : on ne juge pas la machine là-dessus
+			if (t - precedent > 30) dessine(t);
+		} else {
+			const t0 = performance.now();
+			dessine(t);
+			if (!ESSAI || globalThis.__chrono) { chrono(t0); juge(t); }
+		}
 		requestAnimationFrame(boucle);
 	};
 	const lance = () => { if (pret && !tourne && !calme) { tourne = true; requestAnimationFrame(boucle); } };
+	const reveille = () => { eveil = performance.now(); lance(); };
+	for (const n of ['pointermove', 'pointerdown', 'scroll', 'keydown', 'touchstart', 'focus', 'depart']) addEventListener(n, reveille, { passive: true, capture: true });
 	new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) lance(); else parle(null); }).observe(hote);
-	new ResizeObserver(() => { if (pret) { oublie(1200); taille(); if (calme) dessine(performance.now()); } }).observe(hote);
+	new ResizeObserver(() => { if (pret) { eveil = performance.now(); oublie(1200); taille(); lance(); if (calme) dessine(performance.now()); } }).observe(hote);
 	const part = () => { if (depart === null) depart = performance.now() + (separe ? 560 : 0); }; // on laisse le temps de lire le nom entier
 	document.addEventListener('visibilitychange', () => oublie(1200));
 	Promise.all([charge(MODELE), document.fonts.ready]).then(([pieces]) => {
@@ -441,6 +454,7 @@ void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fra
 		pret = true;
 		if (document.body.dataset.depart) part();
 		document.addEventListener('depart', part);
+		eveil = performance.now();
 		dessine(performance.now());
 		document.body.dataset.plug = 'ok';
 		document.dispatchEvent(new Event('plug-pret'));
