@@ -1,11 +1,12 @@
 // Source lisible de js/plug.js. Pour la reconstruire :
-// npm i three@0.180 esbuild && npx esbuild sources/connecteur-3d.js --bundle --minify --format=esm --outfile=js/plug.js
+// npm i three@0.180 esbuild && npx esbuild sources/connecteur-3d.js --bundle --minify --define:ESSAI=false --loader:.bin=binary --format=esm --target=es2022 --outfile=js/plug.js
 
-// Connecteur RJ45 en 3D sur l'accueil. 1 unité = 1 px à z = 0, pour que le câble 3D
-// se raccorde exactement au câble dessiné dans la section suivante.
+// Connecteur RJ45 en 3D sur l'accueil, modélisé dans Blender (connecteur.bin, lu par modele.js).
+// 1 unité = 1 px à z = 0, pour que le câble 3D se raccorde exactement au câble dessiné dans la section suivante.
 // On peut le faire tourner à la souris, et chaque fil dit son nom (norme T568B).
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { charge } from './modele.js';
+import MODELE from './connecteur.bin'; // rangé dans ce fichier : une page partagée ne peut pas le perdre
 
 const toile = document.getElementById('plug');
 const hote = toile.parentElement;
@@ -25,134 +26,166 @@ if (rendu) {
 	toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); aplat(); });
 	let finesse = Math.min(devicePixelRatio, 2);
 	rendu.setPixelRatio(finesse);
-	rendu.toneMapping = THREE.NoToneMapping;
+	rendu.toneMapping = THREE.NeutralToneMapping; // garde la teinte de l'or dans les reflets ; le fluo, lui, reste exact
 	rendu.shadowMap.enabled = true;
 	rendu.shadowMap.type = THREE.PCFSoftShadowMap;
 	const scene = new THREE.Scene();
 	const cam = new THREE.PerspectiveCamera(20, 1, 10, 20000);
 
-	/* ---------- Studio photo : deux éclairages, un pour les matières, un (en bandes fines) pour le plastique ---------- */
-	const studio = (fond, lampes) => {
+	/* ---------- Studio photo : trois éclairages, pour les matières, pour l'or et pour le plastique ---------- */
+	const fondu = document.createElement('canvas'); // une lampe douce : pleine au centre, éteinte au bord
+	fondu.width = fondu.height = 64;
+	{
+		const x = fondu.getContext('2d'), im = x.createImageData(64, 64), f = (v) => { const t = Math.min(1, (1 - Math.abs(v / 31.5 - 1)) * 2.4); return t * t * (3 - 2 * t); };
+		for (let i = 0; i < 4096; i++) { im.data.fill(255, i * 4, i * 4 + 3); im.data[i * 4 + 3] = 255 * f(i % 64) * f(i >> 6); }
+		x.putImageData(im, 0, 0);
+	}
+	const doucette = new THREE.CanvasTexture(fondu);
+	const studio = (fond, lampes, flou = .006, size = 256) => {
 		const s = new THREE.Scene();
-		s.add(new THREE.Mesh(new THREE.BoxGeometry(44, 44, 44), new THREE.MeshBasicMaterial({ color: fond, side: THREE.BackSide })));
-		for (const [w, h, x, y, z, i] of lampes) {
-			const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i * .97), side: THREE.DoubleSide }));
+		s.add(new THREE.Mesh(new THREE.BoxGeometry(48, 48, 48), new THREE.MeshBasicMaterial({ color: fond, side: THREE.BackSide })));
+		for (const [w, h, x, y, z, i, c, biais = 0] of lampes) {
+			const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c ?? 0xfffffa).multiplyScalar(i), map: doucette, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 			l.position.set(x, y, z);
 			l.lookAt(0, 0, 0);
+			l.rotateZ(biais);
 			s.add(l);
 		}
-		const pm = new THREE.PMREMGenerator(rendu), t = pm.fromScene(s, .006).texture;
+		const pm = new THREE.PMREMGenerator(rendu), t = pm.fromScene(s, flou, .1, 100, { size }).texture;
 		pm.dispose();
 		return t;
 	};
-	scene.environment = studio(0x33423a, [[11, 20, -15, 7, 10, 9], [2.6, 24, 16, 1, 9, 10], [18, 5, 0, 18, 2, 6], [9, 12, 7, -4, -17, 4]]);
-	scene.environmentIntensity = .5;
-	const vitrine = studio(0x0c1210, [
-		[1.1, 34, -12, 2, 14, 16], [.4, 34, -9.4, 2, 16, 11], [.8, 34, 13, 2, 13, 14], [.35, 34, 15.4, 2, 10, 9],
-		[1.4, 34, 2, 3, -19, 10], [24, 1.1, 0, 18, 6, 9], [8, 9, -19, 6, -3, 2.4]]);
-	const cle = new THREE.DirectionalLight(0xffffff, 1.7), contre = new THREE.DirectionalLight(0xdcffe6, 1.1);
+	scene.environment = studio(0x1c2721, [[16, 26, -16, 8, 10, 8], [5, 28, 17, 1, 8, 8], [26, 10, 0, 19, 3, 7], [14, 16, 8, -4, -18, 4], [30, 30, 0, -20, 0, 1, 0xb8ff2e]]);
+	scene.environmentIntensity = .6;
+	const barres = []; // des bandes à toutes les hauteurs : l'or passe de l'ambre au clair sur sa longueur
+	for (const [e, i] of [[-62, .5], [-34, 1.1], [-6, .7], [22, 1.7], [50, 1.1]]) for (const t of [-90, -30, 30, 90, 180]) {
+		const h = e * Math.PI / 180, q = t * Math.PI / 180;
+		barres.push([26, 6.5, Math.cos(h) * Math.sin(q) * 21, Math.sin(h) * 21, Math.cos(h) * Math.cos(q) * 21, i * (t === -30 ? 1.15 : t === 30 ? .85 : .7), 0xfff4e2]);
+	}
+	const bijou = studio(0x3a2c1c, barres);
+	const vitrine = studio(0x030504, [
+		[.4, 34, -17, -2, 11.5, 5, , .3], [2.4, 34, -14, -2, 14.6, .9, , .3], [.4, 34, 18, -2, 9, 4.2, , .3], [2.4, 34, 15, -2, 13.2, .8, , .3], [.35, 34, 1, 0, 20, 3.2, , .3],
+		[.5, 34, -8, 3, -18, 4, , .2], [34, 1.3, 0, 19, 7, 6], [34, 7, 0, 20, -6, .8], [1.4, 34, -21, 0, -5, .9], [1.4, 34, 21, 0, -5, .8], [26, 26, 0, -20, 0, .5, 0xb8ff2e]], .004, 512);
+	// reflets « de près » : une lampe à deux pas se déplace sur une face plate, au lieu de l'allumer d'un bloc
+	const centre = { value: new THREE.Vector3() }, loin = { value: 1 }, court = { value: 1 };
+	const proche = (s, portee = loin) => {
+		Object.assign(s.uniforms, { centre, portee });
+		s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', 'uniform vec3 centre;\nuniform float portee;\n' + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', 'reflectVec = inverseTransformDirection( reflectVec, viewMatrix ) + ( cameraPosition - vViewPosition - centre ) / portee;'));
+	};
+	const cle = new THREE.DirectionalLight(0xffffff, 1.6), contre = new THREE.DirectionalLight(0xdcffe6, .9);
 	cle.castShadow = true;
 	cle.shadow.mapSize.set(1024, 1024);
 	cle.shadow.radius = 5;
 	scene.add(cle, cle.target, contre);
 
 	/* ---------- Matières ---------- */
-	const fluo = new THREE.MeshPhysicalMaterial({ color: FLUO, roughness: .46, clearcoat: .35, clearcoatRoughness: .5, emissive: FLUO, emissiveIntensity: .13 });
-	const or = new THREE.MeshStandardMaterial({ color: 0xf2bd55, metalness: .95, roughness: .2, emissive: 0x4a2c00, emissiveIntensity: .45 });
-	const voile = (o, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ color: 0xe4f3e9, transparent: true, opacity: o, roughness: .3, side, depthWrite: false });
-	// reflets seuls, ajoutés à l'image : c'est ce qui donne l'aspect plastique transparent
-	const reflet = (i) => new THREE.MeshPhysicalMaterial({ color: 0, roughness: .05, clearcoat: 1, clearcoatRoughness: .03, envMap: vitrine, envMapIntensity: i, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+	// les couleurs des sommets portent l'ombre douce calculée dans Blender ; elle s'applique aussi à la lueur
+	const ombre = (m, portee, grain = 0) => {
+		m.vertexColors = true;
+		m.onBeforeCompile = (s) => {
+			proche(s, portee);
+			s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;');
+			if (!grain) return;
+			// grain fin du plastique moulé, calculé dans la matière (en millimètres)
+			s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vMat;\nvoid main() {\n\tvMat = position;');
+			s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vMat;
+float brin(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec2 e = vec2(0, 1);
+	return mix(mix(mix(brin(i), brin(i + e.yxx), f.x), mix(brin(i + e.xyx), brin(i + e.yyx), f.x), f.y), mix(mix(brin(i + e.xxy), brin(i + e.yxy), f.x), mix(brin(i + e.xyy), brin(i + e.yyy), f.x), f.y), f.z); }
+void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	{ vec3 p = vMat * 5.5 + 200.; float o = grain(p); vec2 e = vec2(.35, 0);
+	normal = normalize(normal - ${grain.toFixed(3)} * (normalMatrix_f * (vec3(grain(p + e.xyy), grain(p + e.yxy), grain(p + e.yyx)) - o))); }`).replace('varying vec3 vMat;', 'varying vec3 vMat;\nuniform mat3 normalMatrix_f;');
+			s.uniforms.normalMatrix_f = tournure;
+		};
+		m.customProgramCacheKey = () => `${portee === court} ${grain}`;
+		return m;
+	};
+	const tournure = { value: new THREE.Matrix3() };
+	const M = {
+		fluo: ombre(new THREE.MeshPhysicalMaterial({ color: FLUO, roughness: .52, clearcoat: .4, clearcoatRoughness: .34, envMap: scene.environment, envMapIntensity: .5, emissive: FLUO, emissiveIntensity: .13, toneMapped: false }), loin, .8),
+		encre: ombre(new THREE.MeshStandardMaterial({ color: 0x35530a, roughness: .55 })),
+		or: ombre(new THREE.MeshStandardMaterial({ color: new THREE.Color(1, .70, .245), metalness: 1, roughness: .15, envMap: bijou, envMapIntensity: 1.05, emissive: 0x6a4300, emissiveIntensity: .3 }), court),
+		cuivre: ombre(new THREE.MeshStandardMaterial({ color: 0xf0986a, metalness: 1, roughness: .3, emissive: 0x4a1c08, emissiveIntensity: .5 })),
+		croix: ombre(new THREE.MeshStandardMaterial({ color: 0xe6ece6, roughness: .5 })),
+	};
+	// un plastique poli conduit la lumière jusqu'à ses arêtes : elles brillent plus que ses faces
+	// un reflet posé sur du vide est aussi opaque qu'il est lumineux : sans cela, certaines cartes (Mac) ne l'affichent pas
+	function tranche(m, face, arete, eclat = 1, interieur = false) {
+		m.vertexColors = true;
+		m.customProgramCacheKey = () => [face, arete, eclat, interieur, m.transmission].join();
+		m.onBeforeCompile = (s) => {
+			proche(s);
+			s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', `
+	float bord = vColor.r, jour = .5 + .5 * dot(normalize(vNormal), normalize(vec3(-.45, .62, .64)));
+	totalEmissiveRadiance *= mix(${face.toFixed(3)}, ${arete.toFixed(3)} * mix(.22, 1., jour * jour), bord);`).replace('#include <opaque_fragment>', `outgoingLight *= mix(1., ${eclat.toFixed(2)}, vColor.r) * (1. - .92 * vColor.g)${interieur ? ' * vColor.b' : ''};\n#include <opaque_fragment>`).replace('#include <dithering_fragment>', `#include <dithering_fragment>
+	{ float eclat = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); gl_FragColor.a = ${m.transmission ? 'max(gl_FragColor.a, eclat)' : 'eclat'}; }`);
+		};
+	}
+	// le plastique : la face avant réfracte ce qu'il y a dedans, les faces arrière n'ajoutent que leurs reflets
+	const plastique = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .012, ior: 1.5, transmission: 1, thickness: 2.2, envMap: vitrine, envMapIntensity: 1.9, emissive: 0xe8fff2, emissiveIntensity: 1 });
+	tranche(plastique, .012, 1.15);
+	{ // l'intérieur vu à travers la face avant reste net : une lecture directe au lieu d'un filtre qui floute
+		const avantNet = plastique.onBeforeCompile;
+		plastique.onBeforeCompile = (s) => {
+			avantNet(s);
+			s.fragmentShader = s.fragmentShader.replace('#include <transmission_pars_fragment>', THREE.ShaderChunk.transmission_pars_fragment.replace('return textureBicubic( transmissionSamplerMap, fragCoord.xy, lod );', 'return textureLod( transmissionSamplerMap, fragCoord.xy, 0. );'));
+		};
+	}
+	const LUEUR = 1.5, parois = new THREE.MeshPhysicalMaterial({ color: 0, roughness: .06, ior: 1.5, envMap: vitrine, envMapIntensity: LUEUR, side: THREE.BackSide, depthWrite: false, toneMapped: false, emissive: 0xe8fff2, emissiveIntensity: 1, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+	tranche(parois, .005, .5, .3);
+	// les creux du moule (fentes, volets, conduits) vus à travers la face avant
+	const creux = parois.clone();
+	creux.side = THREE.FrontSide;
+	tranche(creux, .006, .75, .5, true);
+	// version légère, pour une machine qui peine : mêmes reflets, sans la réfraction (qui redessine l'intérieur à chaque image)
+	const leger = parois.clone();
+	leger.side = THREE.FrontSide; leger.transparent = leger.toneMapped = true; leger.envMapIntensity = .7;
+	tranche(leger, .006, .75);
+	let avant = null, dedans = null;
+	// three efface la passe de réfraction en blanc à moitié opaque : il nous faut du vide, la page est derrière
+	const efface = rendu.setClearColor;
+	rendu.setClearColor = (c, o) => (c === 0xffffff && o === .5 ? efface(0, 0) : efface(c, o));
 
 	/* ---------- Géométrie, en millimètres (pointe vers le haut) ---------- */
-	const g = new THREE.Group(), opaques = [];
-	const boite = (w, h, d, r, mat, x = 0, y = 0, z = 0, ordre = 0) => {
-		const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), mat);
-		o.position.set(x, y, z);
-		o.renderOrder = ordre;
-		g.add(o);
-		return o;
-	};
-	const plein = (o) => { o.castShadow = o.receiveShadow = true; opaques.push(o); return o; };
-
-	// corps transparent : fond, volume, reflets, arêtes
-	boite(11.7, 21.5, 7.4, .45, voile(.14, THREE.BackSide), 0, 10.75, 0, 1);
-	boite(11.7, 21.5, 7.4, .45, voile(.1), 0, 10.75, 0, 6);
-	boite(11.72, 21.52, 7.42, .45, reflet(3.4), 0, 10.75, 0, 7);
-	const aretes = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(11.5, 21.3, 7.2)), new THREE.LineBasicMaterial({ color: 0xf6fff6, transparent: true, opacity: .5 }));
-	aretes.position.y = 10.75;
-	aretes.renderOrder = 8;
-	g.add(aretes);
-	// cloisons entre les contacts, mors qui serrent les fils et la gaine
-	for (let i = 0; i < 9; i++) boite(.2, 6.2, 1.1, .06, voile(.34), (i - 4) * 1.02, 17.9, 3.35, 5);
-	boite(10.2, 1.3, 1.5, .25, voile(.4), 0, 13.6, 2.75, 5);
-	boite(8.8, 2.9, 2.2, .35, voile(.44), 0, 5.1, 2.6, 5);
-	boite(8.8, 2.9, 2.2, .35, reflet(1.6), 0, 5.1, 2.62, 5);
-	// languette de verrouillage, au dos
-	for (const mat of [voile(.36, THREE.DoubleSide), reflet(2)]) {
-		boite(5.6, 9.5, .9, .3, mat, 0, 14.6, -5.05, 3).rotation.x = .16;
-		boite(3.3, 9.5, .8, .3, mat, 0, 6, -6.5, 3).rotation.x = .16;
-	}
-
-	// huit fils, ordre T568B, du faisceau rond vers les contacts à plat
+	const g = new THREE.Group(), opaques = [], fils = [];
+	// huit fils, ordre T568B
 	const NOMS = ['blanc-orange', 'orange', 'blanc-vert', 'bleu', 'blanc-bleu', 'vert', 'blanc-marron', 'marron'];
-	const TEINTES = [['#fff', '#ff7a1a'], ['#ff7a1a'], ['#fff', '#1fa445'], ['#1f63e8'], ['#fff', '#1f63e8'], ['#1fa445'], ['#fff', '#8a5327'], ['#8a5327']];
-	const raye = (a, b) => {
+	const TEINTES = [['#f7f7f2', '#ff7a1a'], ['#ff7a1a'], ['#f7f7f2', '#1fa445'], ['#1f63e8'], ['#f7f7f2', '#1f63e8'], ['#1fa445'], ['#f7f7f2', '#8a5327'], ['#8a5327']];
+	const raye = (a, b) => { // une bague en spirale, raccordée sur les quatre bords
 		const c = document.createElement('canvas');
-		c.width = 64; c.height = 64;
+		c.width = c.height = 128;
 		const x = c.getContext('2d');
-		x.fillStyle = a; x.fillRect(0, 0, 64, 64);
+		x.fillStyle = a; x.fillRect(0, 0, 128, 128);
 		x.fillStyle = b;
-		x.beginPath(); x.moveTo(0, 0); x.lineTo(26, 0); x.lineTo(58, 64); x.lineTo(32, 64); x.fill(); // bague en spirale
+		for (const d of [-128, 0, 128]) { x.beginPath(); x.moveTo(d, 0); x.lineTo(d + 46, 0); x.lineTo(d + 174, 128); x.lineTo(d + 128, 128); x.fill(); }
 		const t = new THREE.CanvasTexture(c);
 		t.colorSpace = THREE.SRGBColorSpace;
 		t.wrapS = t.wrapT = THREE.RepeatWrapping;
-		t.repeat.set(9, 1);
+		t.repeat.set(1, 1 / 2.7);
+		t.anisotropy = 4;
 		return t;
 	};
-	const fils = TEINTES.map(([a, b], i) => {
-		const x = (i - 3.5) * 1.02, an = i / 8 * Math.PI * 2;
-		const co = new THREE.CatmullRomCurve3([[Math.cos(an) * 1.1, 1.5, Math.sin(an) * 1.1], [Math.cos(an) * 1.3 + x * .1, 6.2, Math.sin(an) * .9 + .3], [x, 10.6, 1.3], [x, 14.6, 1.9], [x, 20.3, 1.9]].map((p) => new THREE.Vector3(...p)));
-		const mat = new THREE.MeshPhysicalMaterial({ roughness: .36, clearcoat: .5, clearcoatRoughness: .3, color: b ? 0xffffff : a, map: b ? raye(a, b) : null, emissive: b || a, emissiveIntensity: 0 });
-		const fil = plein(new THREE.Mesh(new THREE.TubeGeometry(co, 44, .46, 12), mat));
-		g.add(fil);
-		const orI = or.clone();
-		const c1 = plein(boite(.54, 5.5, .9, .1, orI, x, 17.95, 3.45)), c2 = plein(boite(.54, .5, 2.1, .1, orI, x, 20.7, 2.85));
-		[fil, c1, c2].forEach((o) => { o.userData.broche = i; });
-		return { mat, or: orI, force: 0 };
-	});
-	const gaineInt = plein(new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 7.4, 28), fluo));
-	gaineInt.position.y = 1.4;
-	gaineInt.scale.z = .86;
-	g.add(gaineInt);
-
-	// manchon fluo, marqué et bagué
-	plein(boite(12.9, 7.4, 8.6, 1.1, fluo, 0, -2.6));
-	{
-		const c = document.createElement('canvas');
-		c.width = 512; c.height = 160;
-		const x = c.getContext('2d');
-		x.fillStyle = '#3f6109';
-		x.font = '800 104px Archivo, sans-serif';
-		x.textAlign = 'center';
-		x.fillText('CAT.6', 256, 116);
-		const t = new THREE.CanvasTexture(c);
-		t.colorSpace = THREE.SRGBColorSpace;
-		t.anisotropy = 8;
-		const d = new THREE.Mesh(new THREE.PlaneGeometry(9, 9 * 160 / 512), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
-		d.position.set(0, -2.7, 4.33);
-		d.renderOrder = 2;
-		g.add(d);
-		const d2 = d.clone();
-		d2.position.z = -4.33;
-		d2.rotation.y = Math.PI;
-		g.add(d2);
-	}
-	const coeur = plein(new THREE.Mesh(new THREE.CylinderGeometry(3.25, 1.1, 15.6, 32), fluo));
-	coeur.position.y = -13;
-	g.add(coeur);
-	for (let i = 0; i < 5; i++) {
-		const k = 1 - i * .125;
-		plein(boite(9.6 * k, 1.5, 7.4 * k, .7, fluo, 0, -8 - i * 2.4));
+	TEINTES.forEach(([a, b], i) => fils.push({
+		mat: ombre(new THREE.MeshPhysicalMaterial({ roughness: .34, clearcoat: .5, clearcoatRoughness: .25, color: b ? 0xffffff : a, map: b ? raye(a, b) : null, emissive: b || a, emissiveIntensity: 0 })),
+		or: ombre(M.or.clone(), court), force: 0 }));
+	function monte(pieces) {
+		for (const { nom, forme, x, y, z } of pieces) {
+			const [, quoi, n] = nom.match(/^([a-z_]+?)_?(\d?)$/), i = n - 1;
+			if (quoi === 'corps') {
+				const arriere = new THREE.Mesh(forme, parois);
+				dedans = new THREE.Mesh(forme, creux);
+				avant = new THREE.Mesh(forme, plastique);
+				arriere.renderOrder = dedans.renderOrder = 9;
+				g.add(arriere, dedans, avant);
+				continue;
+			}
+			const o = new THREE.Mesh(forme, quoi === 'fil' ? fils[i].mat : quoi === 'contact' ? fils[i].or : quoi.startsWith('texte') ? M.encre : quoi === 'cuivre' ? M.cuivre : quoi === 'croisillon' ? M.croix : M.fluo);
+			o.position.set(x, y, z);
+			o.castShadow = o.receiveShadow = true;
+			if (n) o.userData.broche = i;
+			opaques.push(o);
+			g.add(o);
+		}
 	}
 	scene.add(g);
 
@@ -163,20 +196,16 @@ if (rendu) {
 	texte.colorSpace = THREE.SRGBColorSpace;
 	texte.wrapS = texte.wrapT = THREE.RepeatWrapping;
 	texte.anisotropy = 8;
-	const gaine = new THREE.MeshPhysicalMaterial({ map: texte, emissiveMap: texte, emissive: 0xffffff, emissiveIntensity: .24, roughness: .42, clearcoat: .4, clearcoatRoughness: .4 });
+	const gaine = new THREE.MeshPhysicalMaterial({ toneMapped: false, map: texte, emissiveMap: texte, emissive: 0xffffff, emissiveIntensity: .24, roughness: .42, clearcoat: .4, clearcoatRoughness: .4 });
 	const cable = new THREE.Mesh(new THREE.BufferGeometry(), gaine);
 	cable.receiveShadow = true;
 	scene.add(cable);
 
-	let L = 1, H = 1, S = 1, rayon = 10, base = 0, ecart = 0, lignes = [];
+	let W = 1, H = 1, S = 1, rayon = 10, base = 0, ecart = 0, lignes = [];
 	const moities = [...document.querySelectorAll('.nom > span')].map((l) => [...l.children]);
 	function taille() {
-		L = hote.clientWidth; H = hote.clientHeight;
-		rendu.setPixelRatio(finesse);
-		rendu.setSize(L, H, false);
-		cam.aspect = L / H;
-		cam.position.z = H / 2 / Math.tan(THREE.MathUtils.degToRad(10));
-		cam.updateProjectionMatrix();
+		const L = hote.clientWidth;
+		H = hote.clientHeight;
 		const sonde = document.createElement('i');
 		sonde.style.cssText = 'position:absolute;width:var(--cable)';
 		hote.append(sonde);
@@ -189,7 +218,18 @@ if (rendu) {
 		lignes = moities.map(([m]) => { const r = m.getBoundingClientRect(); return { haut: H / 2 - (r.top - h.top), bas: H / 2 - (r.bottom - h.top) }; });
 		S = Math.min(ecart * .86 / 12.9, (H - 146) / 42.1);
 		base = Math.min(H / 2 - (a.top - h.top) - 17.5 * S, H / 2 - 86 - 21.9 * S); // sous le menu
+		// la toile ne couvre que la colonne où le connecteur peut tourner : trois fois moins de points à calculer
+		const bord = Math.max(0, Math.floor((L - S * 32) / 2));
+		W = L - bord * 2;
+		toile.style.cssText = `left:${bord}px;width:${W}px`;
+		rendu.setPixelRatio(finesse);
+		rendu.setSize(W, H, false);
+		cam.aspect = W / H;
+		cam.position.z = H / 2 / Math.tan(THREE.MathUtils.degToRad(10));
+		cam.updateProjectionMatrix();
 		g.scale.setScalar(S);
+		loin.value = S * 34;
+		court.value = S * 7;
 		cle.position.set(-34 * S, 48 * S + base, 70 * S);
 		cle.target.position.set(0, base, 0);
 		contre.position.set(50 * S, 18 * S, -30 * S);
@@ -233,8 +273,7 @@ if (rendu) {
 		rayonVue.setFromCamera(ndc, cam);
 		const p = rayonVue.intersectObjects(g.children, false).filter((h) => h.object.isMesh);
 		if (!p.length) return rayonVue.intersectObject(cable, false).length ? -2 : null;
-		const f = p.find((h) => h.object.userData.broche !== undefined), devant = p.find((h) => opaques.includes(h.object));
-		return f && devant === f ? f.object.userData.broche : -1;
+		return p.find((h) => opaques.includes(h.object))?.object.userData.broche ?? -1; // le plastique ne cache rien
 	};
 	toile.addEventListener('pointerdown', (e) => {
 		if (e.button) return;
@@ -293,8 +332,10 @@ if (rendu) {
 			if (e > 2.6) separe = false;
 		}
 		g.position.set(pos.x * S * 1.4, y, 0);
-		g.rotation.set(.16 + pos.y * .24 + tour.x, -.48 + pos.x * .62 + Math.sin(t / 2300) * .06 + glisse * 2.2 + tour.y + (1 - s) * 2.6, .09 - pos.x * .13);
+		if (ESSAI && globalThis.__pose) g.rotation.set(...globalThis.__pose); else g.rotation.set(.16 + pos.y * .24 + tour.x, -.48 + pos.x * .62 + Math.sin(t / 2300) * .06 + glisse * 2.2 + tour.y + (1 - s) * 2.6, .09 - pos.x * .13);
+		centre.value.copy(g.position).y += S * 6;
 		g.updateMatrixWorld();
+		tournure.value.getNormalMatrix(g.matrixWorld);
 
 		// survol
 		if (vise.la && !tient && s > .9 && compte++ % 3 === 0) {
@@ -308,11 +349,11 @@ if (rendu) {
 		fils.forEach((f, i) => {
 			f.force += ((i === broche && !tient ? 1 : 0) - f.force) * (1 - Math.exp(-dt * 14));
 			f.mat.emissiveIntensity = f.force * .7;
-			f.or.emissiveIntensity = .45 + f.force * 3;
+			f.or.emissiveIntensity = .3 + f.force * 3;
 		});
 
 		// le câble suit avec un peu de retard, comme un vrai
-		haut.set(0, -17, 0).applyMatrix4(g.matrixWorld);
+		haut.set(0, -18.5, 0).applyMatrix4(g.matrixWorld);
 		bas.set(0, -20.6, 0).applyMatrix4(g.matrixWorld);
 		dir.subVectors(bas, haut).normalize();
 		const fin = -H / 2 - 40, ec = Math.max(40, haut.y - fin);
@@ -328,35 +369,81 @@ if (rendu) {
 		cable.geometry = new THREE.TubeGeometry(co, 48, rayon, 20);
 		texte.repeat.x = ec / (rayon * 2.17 * 32);
 		rendu.render(scene, cam);
+		if (ESSAI) for (let i = 1; i < (globalThis.__fois ?? 1); i++) rendu.render(scene, cam);
 	}
 
 	/* ---------- Boucle : seulement quand l'accueil est visible, et plus légère si la machine peine ---------- */
-	let visible = true, tourne = false, images = 0, duree = 0;
+	let pret = false, visible = true, tourne = false, mort = false;
+	// du plus beau au plus léger : finesse, puis sans réfraction, puis une simple image
+	const dpr = finesse, CRANS = [[dpr, false], ...(dpr > 1.5 ? [[1.5, false]] : []), [Math.min(dpr, 1.5), true], ...(dpr > 1 ? [[1, true]] : [])];
+	let cran = 0, plafond = 0, remonte = false;
+	function regle(n) {
+		cran = n;
+		const simple = CRANS[n][1];
+		finesse = CRANS[n][0];
+		avant.material = simple ? leger : plastique;
+		dedans.visible = !simple;
+		parois.envMapIntensity = simple ? LUEUR * .5 : LUEUR;
+		rendu.transmissionResolutionScale = finesse > 1.5 ? .8 : 1;
+	}
+	// On n'allège que si l'affichage est lent ET que le calcul de l'image l'explique : un écran bridé à 30 images
+	// par seconde (batterie faible) ou une fenêtre qu'on redimensionne ne disent rien de la machine.
+	const gl = rendu.getContext();
+	let couts = [], jalon = null, attend = 0, images = 0, depuis = 0, calmes = 0;
+	const oublie = (ms) => { couts = []; images = calmes = 0; attend = performance.now() + ms; };
+	function change(n) { regle(n); taille(); oublie(800); }
+	function juge(t) {
+		if (document.hidden || t < attend) { images = 0; couts = []; return; }
+		if (!images++) { depuis = t; return; }
+		if (t - depuis < 1000 || images < 4 || !couts.length) return;
+		const rythme = (t - depuis) / (images - 1), cout = couts.sort((x, y) => x - y)[couts.length >> 1];
+		if (ESSAI) (globalThis.__juge ??= []).push([cran, +rythme.toFixed(1), +cout.toFixed(1)]);
+		images = 0; couts = [];
+		if (rythme > 22 && cout > Math.max(26, rythme * .9)) {
+			if (cran === CRANS.length - 1) { if (rythme > 70) { mort = true; aplat(); } return; }
+			if (remonte) { plafond = cran + 1; remonte = false; } // déjà essayé : on ne remontera plus jusque-là
+			change(cran + 1);
+		} else if (cran > plafond && ++calmes > 5) { change(cran - 1); remonte = true; } // le coup de mou est passé
+	}
+	function chrono(t0) { // du début de l'image à la fin de son calcul par la carte graphique
+		if (jalon || document.hidden) return;
+		const j = jalon = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+		if (!j) return;
+		gl.flush();
+		const guette = () => {
+			const e = gl.clientWaitSync(j, 0, 0);
+			if (e === gl.TIMEOUT_EXPIRED) { setTimeout(guette, 1); return; }
+			gl.deleteSync(j);
+			jalon = null;
+			if (e !== gl.WAIT_FAILED) couts.push(performance.now() - t0);
+		};
+		setTimeout(guette, 1);
+	}
 	const boucle = (t) => {
-		if (!visible) { tourne = false; return; }
-		const d = t - precedent;
+		if (!visible || mort) { tourne = false; return; }
+		const t0 = performance.now();
 		dessine(t);
-		if (d < 200 && depart !== null && t - depart > 3000 && finesse > 1) {
-			duree += d;
-			if (++images === 60) {
-				if (duree / 60 > 25) { finesse = Math.max(1, finesse - .5); taille(); }
-				images = duree = 0;
-			}
-		}
+		if (!ESSAI || globalThis.__chrono) { chrono(t0); juge(t); }
 		requestAnimationFrame(boucle);
 	};
-	const lance = () => { if (!tourne && !calme) { tourne = true; requestAnimationFrame(boucle); } };
+	const lance = () => { if (pret && !tourne && !calme) { tourne = true; requestAnimationFrame(boucle); } };
 	new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) lance(); else parle(null); }).observe(hote);
-	new ResizeObserver(() => { if (H !== 1) { taille(); if (calme) dessine(performance.now()); } }).observe(hote);
+	new ResizeObserver(() => { if (pret) { oublie(1200); taille(); if (calme) dessine(performance.now()); } }).observe(hote);
 	const part = () => { if (depart === null) depart = performance.now() + (separe ? 560 : 0); }; // on laisse le temps de lire le nom entier
-	document.fonts.ready.then(() => {
+	document.addEventListener('visibilitychange', () => oublie(1200));
+	Promise.all([charge(MODELE), document.fonts.ready]).then(([pieces]) => {
+		monte(pieces);
 		marque();
+		regle(ESSAI ? globalThis.__cran ?? 0 : 0);
+		if (ESSAI) globalThis.__regle = (n) => { regle(n); taille(); };
 		taille();
+		oublie(1500);
+		pret = true;
 		if (document.body.dataset.depart) part();
 		document.addEventListener('depart', part);
 		dessine(performance.now());
 		document.body.dataset.plug = 'ok';
 		document.dispatchEvent(new Event('plug-pret'));
 		lance();
-	});
+	}).catch((e) => { console.warn(e); aplat(); document.dispatchEvent(new Event('plug-pret')); });
 }
