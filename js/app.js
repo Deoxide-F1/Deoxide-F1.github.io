@@ -176,7 +176,7 @@
 	}
 
 	/* ==================== Mesures ==================== */
-	const sections = $$('section[data-ton]'), $contact = $('#contact'), fonds = new Map();
+	const sections = $$('section[data-ton]'), $contact = $('#contact'), $lecture = $('.lecture'), fonds = new Map();
 	let hVoile = 108;
 	const escales = $$('.escales button'), trace = $('.escales i'), centres = [], reperes = [], places = [];
 	function mesure() {
@@ -297,9 +297,10 @@
 
 		// en-tête
 		let ton = 'nuit', nom = 'Accueil';
+		const lu = $lecture.getBoundingClientRect().top <= 40; // la partie claire de la veille est sous l'en-tête
 		for (const s of sections) {
 			const q = rects.get(s);
-			if (q.top <= 40 && q.bottom > 40) ton = s.dataset.ton;
+			if (q.top <= 40 && q.bottom > 40) ton = s.id === 'veille' && lu ? 'clair' : s.dataset.ton;
 			if (q.top <= vh * .45) nom = s.dataset.nom;
 		}
 		if (sy + vh >= document.documentElement.scrollHeight - 4) nom = 'Contact';
@@ -311,7 +312,7 @@
 		voile.classList.toggle('on', voir);
 		voile.classList.toggle('bord', dessus === par && !!course);
 		if (voir) {
-			voile.style.setProperty('--c', dessus === par ? (jour ? 'var(--craie)' : 'var(--nuit)') : f.couleur);
+			voile.style.setProperty('--c', dessus === par ? (jour ? 'var(--craie)' : 'var(--nuit)') : dessus.id === 'veille' && lu ? 'var(--craie)' : f.couleur);
 			voile.style.clipPath = q.bottom < hVoile ? `inset(0 0 ${hVoile - q.bottom}px 0)` : '';
 		}
 		tete.dataset.ton = menu.ouvert ? 'nuit' : ton;
@@ -818,7 +819,7 @@
 
 	/* ==================== Départ ==================== */
 	// la scène 3D (le fichier le plus lourd) attend que la page soit déjà affichée
-	requestAnimationFrame(() => setTimeout(() => import('./plug.js?v=00707c73').catch(() => $('.accueil').classList.add('sans3d')), 0));
+	requestAnimationFrame(() => setTimeout(() => import('./plug.js?v=d76542b8').catch(() => $('.accueil').classList.add('sans3d')), 0));
 	const pret3d = new Promise((r) => { if (document.body.dataset.plug) r(); document.addEventListener('plug-pret', r, { once: true }); });
 	// image de secours si la 3D ne démarre pas : cinq secondes de page visible (un onglet ouvert en arrière-plan ne compte pas), et la 3D reprend sa place si elle finit par arriver
 	let attendu = 0;
