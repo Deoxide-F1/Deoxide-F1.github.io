@@ -557,6 +557,9 @@ svg .led { fill: var(--fluo); }
 .barres.vu i { transform: none; transition: transform .4s calc(var(--n) * 75ms) var(--ease); }
 .intro div > p { font-size: clamp(18px, 1.5vw, 23px); line-height: 1.42; }
 .intro div > p + p { margin-top: .8em; }
+/* La suite se lit sur fond clair : le fluo reste pour le titre et le chiffre */
+.veille > .intro { margin-bottom: clamp(70px, 8vw, 120px); }
+.lecture { margin: 0 calc(var(--g) * -1) calc(clamp(90px, 10vw, 160px) * -1); padding: clamp(80px, 8vw, 130px) var(--g) clamp(90px, 10vw, 160px); background: var(--craie); }
 /* Frise : les dates qui comptent, chacune avec sa source */
 .frise { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 44px; margin: 0 0 clamp(60px, 8vw, 120px); padding: 0; }
 .frise li { position: relative; padding: 48px clamp(16px, 1.8vw, 28px) 0 0; }
@@ -564,7 +567,7 @@ svg .led { fill: var(--fluo); }
 .frise li:nth-last-child(2)::before { background: repeating-linear-gradient(90deg, var(--nuit) 0 13px, transparent 13px 20px); }
 .frise li:last-child::before { right: auto; width: 0; }
 .frise li::after { content: ''; position: absolute; left: 0; top: 0; width: 34px; height: 30px; background: var(--nuit); clip-path: polygon(0 0, 100% 0, 100% 70%, 80% 70%, 80% 85%, 66% 85%, 66% 100%, 34% 100%, 34% 85%, 20% 85%, 20% 70%, 0 70%); }
-.frise li:last-child::after { background: linear-gradient(var(--fluo), var(--fluo)) 50% 38% / 62% 40% no-repeat, var(--nuit); }
+.frise li:last-child::after { background: linear-gradient(var(--craie), var(--craie)) 50% 38% / 62% 40% no-repeat, var(--nuit); }
 .frise h3 { font: 700 clamp(21px, 1.8vw, 29px)/1.06 var(--serif); }
 .frise p { margin: 9px 0 8px; font-size: 16.5px; line-height: 1.4; }
 .frise a { font-size: 15px; font-weight: 650; text-underline-offset: 3px; }
@@ -610,7 +613,7 @@ tbody tr:hover { background: var(--nuit); color: var(--fluo); }
 /* Là où le câble entre dans la section, puis en ressort */
 .veille > .prise, .contact > .prise { position: absolute; z-index: 2; background: linear-gradient(var(--nuit), var(--nuit)) 22% 9px / 15% 5px no-repeat, linear-gradient(var(--nuit), var(--nuit)) 78% 9px / 15% 5px no-repeat, var(--fluo); }
 .veille > .prise { bottom: calc(100% - 1px); right: calc(var(--m) - var(--cable) * 1.2); width: calc(var(--cable) * 2.4); height: calc(var(--cable) * 1.4); border-radius: 8px 8px 0 0; }
-.contact > .prise { top: -1px; left: 50%; width: clamp(110px, 11.5vw, 178px); height: clamp(18px, 2.2vw, 32px); border-radius: 0 0 10px 10px; transform: translateX(-50%); background-position-y: calc(100% - 9px), calc(100% - 9px), 0; }
+.contact > .prise { top: -1px; left: 50%; width: clamp(110px, 11.5vw, 178px); height: clamp(18px, 2.2vw, 32px); border-radius: 0 0 10px 10px; transform: translateX(-50%); background-position-y: calc(100% - 9px), calc(100% - 9px), 0; background-color: var(--craie); }
 
 /* ==================== 13. Contact ==================== */
 .contact { background: var(--nuit); padding: 0 var(--g) 34px; text-align: center; overflow: clip; }
