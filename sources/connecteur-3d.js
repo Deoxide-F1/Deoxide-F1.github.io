@@ -246,7 +246,11 @@ void main() {`).replace('#include <normal_fragment_maps>', `#include <normal_fra
 		x.fillStyle = '#34500a';
 		x.font = '750 27px Archivo, sans-serif';
 		x.letterSpacing = '3px';
-		for (const y of [32, 96]) x.fillText('JZ CAT.6 U/UTP 4 PAIRES  000 M', 60, y + 10);
+		const logo = new Path2D('M79.41 0L9.99 0L29.99 11.18L57.06 11.18L31.17 33.53L16.5 33.53L21.19 22.36L7.66 22.36L-0 40.59L3.57 44.71L74.7 44.71L100 33.53L48.82 33.53L74.71 11.18Z');
+		for (const y of [32, 96]) {
+			x.save(); x.translate(58, y - 10.5); x.scale(.47, .47); x.fill(logo); x.restore();
+			x.fillText('CAT.6 U/UTP 4 PAIRES  000 M', 118, y + 10);
+		}
 		texte.needsUpdate = true;
 	}
 
