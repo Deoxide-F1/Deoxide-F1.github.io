@@ -142,7 +142,7 @@ class Cable {
 			}
 			t.fin = s + long;
 			t.dit.setAttribute('startOffset', `${(s / this.longueur * 100).toFixed(3)}%`);
-			const m = `JZ CAT.6 U/UTP 4 PAIRES  ${String(Math.round((metre + s) / 100)).padStart(3, '0')} M`;
+			const m = `\uE000 CAT.6 U/UTP 4 PAIRES  ${String(Math.round((metre + s) / 100)).padStart(3, '0')} M`;
 			if (t.dit.textContent !== m) t.dit.textContent = m;
 		});
 	}

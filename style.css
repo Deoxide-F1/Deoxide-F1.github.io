@@ -6,6 +6,7 @@
    15 révélation des titres, 16 petits écrans, 17 animations réduites, 18 impression */
 
 @font-face { font-family: 'Archivo'; src: url('fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: 'Pointe JZ'; src: url('fonts/pointe-jz.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+E000; } /* le logo, pour l'inscription du câble */
 @font-face { font-family: 'Rufina'; src: url('fonts/rufina-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
 /* ==================== 1. Bases ==================== */
@@ -82,7 +83,7 @@ section > :not(.cable, .brins, .cadre) { position: relative; z-index: 1; }
 .c1 { stroke: var(--fluo); stroke-width: calc(var(--cable) * .88); }
 .c2 { stroke: #7fbd12; stroke-width: calc(var(--cable) * .22); stroke-opacity: .75; }
 .c3 { stroke: #f0ffd0; stroke-width: calc(var(--cable) * .13); }
-.marquage text { font: 750 calc(var(--cable) * .37) 'Archivo', sans-serif; font-stretch: 92%; letter-spacing: .08em; fill: #34500a; opacity: 0; transition: opacity .3s; }
+.marquage text { font: 750 calc(var(--cable) * .37) 'Archivo', 'Pointe JZ', sans-serif; font-stretch: 92%; letter-spacing: .08em; fill: #34500a; opacity: 0; transition: opacity .3s; }
 .marquage text.vu { opacity: .92; }
 .attaches path { fill: #3a4d42; stroke: #0b1310; stroke-opacity: .5; stroke-width: 1; }
 .attaches circle { fill: #14211c; }
@@ -106,13 +107,8 @@ section > :not(.cable, .brins, .cadre) { position: relative; z-index: 1; }
 .tete > * { pointer-events: auto; }
 .tete[data-ton=clair], .tete[data-ton=fluo] { color: var(--nuit); }
 .marque { display: flex; align-items: center; gap: 12px; margin-right: auto; text-decoration: none; font-weight: 700; font-stretch: 112%; font-size: 17px; line-height: 1.05; }
-.marque svg { width: 48px; height: 48px; }
-.marque .fondm { fill: var(--nuit); transition: fill .3s; }
-.tete[data-ton=clair] .fondm { fill: var(--craie); }
-.tete[data-ton=fluo] .fondm { fill: var(--fluo); }
-.marque .led { fill: var(--fluo); }
-.tete[data-ton=clair] .marque .led { fill: #4e8a00; }
-.tete[data-ton=fluo] .marque .led { fill: var(--nuit); }
+.marque svg { width: 68px; height: auto; fill: var(--fluo); transition: fill .3s, transform .45s var(--sort); }
+.tete[data-ton=clair] .marque svg, .tete[data-ton=fluo] .marque svg { fill: var(--nuit); }
 .marque span { transition: opacity .3s, transform .4s var(--sort); }
 .tete.loin .marque span { opacity: 0; transform: translateX(-8px); }
 .tete .btn { transition: background .3s, color .3s, border-radius .45s var(--sort), translate .5s var(--sort); }
@@ -200,7 +196,7 @@ section > :not(.cable, .brins, .cadre) { position: relative; z-index: 1; }
 #plug.tient { cursor: grabbing; }
 .accueil > .secours { position: absolute; left: 50%; top: var(--ht, 12%); bottom: 0; z-index: 2; width: var(--lg, 21vw); transform: translateX(-50%); display: none; } /* sans 3D : une image du même modèle, rendue dans Blender */
 .secours::after { content: ''; position: absolute; left: 50%; top: calc(var(--lg, 21vw) * 2.3); bottom: -2px; width: var(--cable); transform: translateX(-50%); background: linear-gradient(90deg, #43660c 6%, var(--fluo) 6% 26%, #f0ffd0 26% 39%, var(--fluo) 39% 58%, #7fbd12 58% 80%, var(--fluo) 80% 94%, #43660c 94%); }
-.secours::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; aspect-ratio: 19 / 47; background: url('img/connecteur-fixe.webp?v=4466e0ca') center / 100% 100% no-repeat; }
+.secours::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; aspect-ratio: 19 / 47; background: url('img/connecteur-fixe.webp?v=ffff282f') center / 100% 100% no-repeat; }
 .sans3d .secours { display: block; }
 .sans3d #plug { display: none; }
 .accueil > .pied { position: absolute; z-index: 3; inset: auto var(--g) clamp(20px, 4vh, 40px); display: flex; justify-content: space-between; align-items: end; gap: 34%; pointer-events: none; }
@@ -759,6 +755,7 @@ dialog :focus-visible { outline-color: var(--nuit); }
 }
 @media (hover: none) { .son { display: none; } }
 @media (hover: hover) and (max-width: 480px), (max-width: 350px) { .marque span { display: none; } }
+@media (max-width: 480px) { .marque { gap: 9px; } .marque svg { width: 56px; } }
 @media (max-width: 1000px) { .commut { display: none; } }
 @media (max-width: 900px) {
 	.fin { justify-content: center; }
