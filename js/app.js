@@ -819,7 +819,7 @@
 
 	/* ==================== Départ ==================== */
 	// la scène 3D (le fichier le plus lourd) attend que la page soit déjà affichée
-	requestAnimationFrame(() => setTimeout(() => import('./plug.js?v=d76542b8').catch(() => $('.accueil').classList.add('sans3d')), 0));
+	requestAnimationFrame(() => setTimeout(() => import('./plug.js?v=60c70f21').catch(() => $('.accueil').classList.add('sans3d')), 0));
 	const pret3d = new Promise((r) => { if (document.body.dataset.plug) r(); document.addEventListener('plug-pret', r, { once: true }); });
 	// image de secours si la 3D ne démarre pas : cinq secondes de page visible (un onglet ouvert en arrière-plan ne compte pas), et la 3D reprend sa place si elle finit par arriver
 	let attendu = 0;
